@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidApartment(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.unitLabel is string && data.unitLabel.size() >= 1 && data.unitLabel.size() <= 20 &&
+             data.residentName is string && data.residentName.size() >= 1 && data.residentName.size() <= 60 &&
+             data.blockName is string && data.blockName.size() >= 1 && data.blockName.size() <= 20 &&
+             data.contactLabel is string && data.contactLabel.size() <= 40 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVehiclePlate(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.plateNumber is string && data.plateNumber.size() >= 3 && data.plateNumber.size() <= 20 &&
+             data.apartmentUnit is string && data.apartmentUnit.size() >= 1 && data.apartmentUnit.size() <= 20 &&
+             data.vehicleLabel is string && data.vehicleLabel.size() >= 1 && data.vehicleLabel.size() <= 60 &&
+             data.autoOpen is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGateRequest(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.apartmentUnit is string && data.apartmentUnit.size() >= 1 && data.apartmentUnit.size() <= 20 &&
+             data.visitorCategory is string && data.visitorCategory in ['VISITOR', 'COURIER', 'VEHICLE', 'SUSPICIOUS'] &&
+             data.aiSummary is string && data.aiSummary.size() >= 1 && data.aiSummary.size() <= 500 &&
+             data.riskLevel is string && data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.status is string && data.status in ['PENDING', 'APPROVED', 'DROP_AT_DOOR', 'DENIED'] &&
+             (!('detectedPlate' in data) || data.detectedPlate == null || (data.detectedPlate is string && data.detectedPlate.size() <= 20)) &&
+             (!('courierNote' in data) || data.courierNote == null || (data.courierNote is string && data.courierNote.size() <= 120)) &&
+             (!('residentNote' in data) || data.residentNote == null || (data.residentNote is string && data.residentNote.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGuestPass(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.pinCode is string && data.pinCode.size() == 6 && data.pinCode.matches('^[0-9]{6}$') &&
+             data.qrToken is string && data.qrToken.size() >= 8 && data.qrToken.size() <= 64 &&
+             data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 60 &&
+             data.apartmentUnit is string && data.apartmentUnit.size() >= 1 && data.apartmentUnit.size() <= 20 &&
+             data.passType is string && data.passType in ['GUEST', 'COURIER', 'SERVICE'] &&
+             data.validHours is int && data.validHours >= 1 && data.validHours <= 168 &&
+             data.status is string && data.status in ['ACTIVE', 'USED', 'REVOKED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEntryLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.eventType is string && data.eventType in ['AUTO_PLATE', 'RESIDENT_APPROVED', 'DROP_AT_DOOR', 'PIN_PASS', 'DENIED', 'SUSPICIOUS_ALERT'] &&
+             data.apartmentUnit is string && data.apartmentUnit.size() >= 1 && data.apartmentUnit.size() <= 20 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             data.riskLevel is string && data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+             (!('plateOrCode' in data) || data.plateOrCode == null || (data.plateOrCode is string && data.plateOrCode.size() <= 30)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      match /apartments/{apartmentId} {
+        allow get: if isOwner(userId) && isValidId(apartmentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(apartmentId) &&
+                         incoming().keys().hasAll(['userId', 'unitLabel', 'residentName', 'blockName', 'contactLabel', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'unitLabel', 'residentName', 'blockName', 'contactLabel', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidApartment(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(apartmentId) &&
+                         isValidApartment(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['unitLabel', 'residentName', 'blockName', 'contactLabel', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(apartmentId);
+      }
+
+      match /vehicle_plates/{plateId} {
+        allow get: if isOwner(userId) && isValidId(plateId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(plateId) &&
+                         incoming().keys().hasAll(['userId', 'plateNumber', 'apartmentUnit', 'vehicleLabel', 'autoOpen', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'plateNumber', 'apartmentUnit', 'vehicleLabel', 'autoOpen', 'createdAt', 'updatedAt']) &&
+                         isValidVehiclePlate(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(plateId) &&
+                         isValidVehiclePlate(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['plateNumber', 'apartmentUnit', 'vehicleLabel', 'autoOpen', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(plateId);
+      }
+
+      match /gate_requests/{requestId} {
+        allow get: if isOwner(userId) && isValidId(requestId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(requestId) &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll(['userId', 'apartmentUnit', 'visitorCategory', 'aiSummary', 'riskLevel', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'apartmentUnit', 'visitorCategory', 'aiSummary', 'detectedPlate', 'courierNote', 'residentNote', 'riskLevel', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidGateRequest(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(requestId) &&
+                         isValidGateRequest(incoming(), userId) &&
+                         existing().status == 'PENDING' &&
+                         incoming().status in ['APPROVED', 'DROP_AT_DOOR', 'DENIED'] &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'residentNote', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(requestId);
+      }
+
+      match /guest_passes/{passId} {
+        allow get: if isOwner(userId) && isValidId(passId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(passId) &&
+                         incoming().status == 'ACTIVE' &&
+                         incoming().keys().hasAll(['userId', 'pinCode', 'qrToken', 'guestName', 'apartmentUnit', 'passType', 'validHours', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'pinCode', 'qrToken', 'guestName', 'apartmentUnit', 'passType', 'validHours', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidGuestPass(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(passId) &&
+                         isValidGuestPass(incoming(), userId) &&
+                         existing().status == 'ACTIVE' &&
+                         incoming().status in ['USED', 'REVOKED'] &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(passId);
+      }
+
+      match /entry_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'eventType', 'apartmentUnit', 'summary', 'riskLevel', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'eventType', 'apartmentUnit', 'summary', 'plateOrCode', 'riskLevel', 'createdAt']) &&
+                         isValidEntryLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

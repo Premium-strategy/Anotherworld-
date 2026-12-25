@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "Apartment": {
+      "title": "Apartment",
+      "description": "A residential apartment unit registered in the smart gate workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "unitLabel": { "type": "string", "description": "Apartment identifier such as A-12." },
+        "residentName": { "type": "string", "description": "Primary resident display name." },
+        "blockName": { "type": "string", "description": "Building block name such as A Blok." },
+        "contactLabel": { "type": "string", "description": "Short intercom/contact tag." },
+        "active": { "type": "boolean", "description": "Whether the unit is active for gate notifications." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "unitLabel", "residentName", "blockName", "contactLabel", "active", "createdAt", "updatedAt"]
+    },
+    "VehiclePlate": {
+      "title": "VehiclePlate",
+      "description": "A registered resident license plate authorized for automatic barrier opening.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "plateNumber": { "type": "string", "description": "Normalized uppercase license plate string." },
+        "apartmentUnit": { "type": "string", "description": "Linked apartment unit label." },
+        "vehicleLabel": { "type": "string", "description": "Vehicle model or color description." },
+        "autoOpen": { "type": "boolean", "description": "Whether automatic gate entry is enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "plateNumber", "apartmentUnit", "vehicleLabel", "autoOpen", "createdAt", "updatedAt"]
+    },
+    "GateRequest": {
+      "title": "GateRequest",
+      "description": "A real-time visitor, courier, or vehicle entry approval request from the entrance monitor to a resident.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "apartmentUnit": { "type": "string", "description": "Target apartment unit label." },
+        "visitorCategory": { "type": "string", "enum": ["VISITOR", "COURIER", "VEHICLE", "SUSPICIOUS"], "description": "AI classification category." },
+        "aiSummary": { "type": "string", "description": "AI-generated Turkish summary of the entrance frame." },
+        "detectedPlate": { "type": "string", "description": "Optional detected vehicle license plate." },
+        "courierNote": { "type": "string", "description": "Optional courier brand or visitor note." },
+        "residentNote": { "type": "string", "description": "Optional resident reply instruction." },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"], "description": "AI security risk assessment." },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "DROP_AT_DOOR", "DENIED"], "description": "Approval workflow state." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "apartmentUnit", "visitorCategory", "aiSummary", "riskLevel", "status", "createdAt", "updatedAt"]
+    },
+    "GuestPass": {
+      "title": "GuestPass",
+      "description": "A temporary single-use 6-digit PIN and QR pass issued by a resident.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "pinCode": { "type": "string", "description": "6-digit numeric entry PIN." },
+        "qrToken": { "type": "string", "description": "Unique QR verification token." },
+        "guestName": { "type": "string", "description": "Guest or service name." },
+        "apartmentUnit": { "type": "string", "description": "Issuing apartment unit label." },
+        "passType": { "type": "string", "enum": ["GUEST", "COURIER", "SERVICE"], "description": "Category of pass." },
+        "validHours": { "type": "integer", "description": "Validity duration in hours." },
+        "status": { "type": "string", "enum": ["ACTIVE", "USED", "REVOKED"], "description": "Pass lifecycle status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "pinCode", "qrToken", "guestName", "apartmentUnit", "passType", "validHours", "status", "createdAt", "updatedAt"]
+    },
+    "EntryLog": {
+      "title": "EntryLog",
+      "description": "Immutable gate entry and security audit log record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "eventType": { "type": "string", "enum": ["AUTO_PLATE", "RESIDENT_APPROVED", "DROP_AT_DOOR", "PIN_PASS", "DENIED", "SUSPICIOUS_ALERT"], "description": "Type of gate access event." },
+        "apartmentUnit": { "type": "string", "description": "Associated apartment unit or site gate label." },
+        "summary": { "type": "string", "description": "Human-readable event summary." },
+        "plateOrCode": { "type": "string", "description": "Optional license plate or PIN reference." },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"], "description": "Security risk level." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "eventType", "apartmentUnit", "summary", "riskLevel", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/apartments/{apartmentId}": {
+      "schema": { "$ref": "#/entities/Apartment" },
+      "description": "Apartments registered in the authenticated user's site management workspace."
+    },
+    "/users/{userId}/vehicle_plates/{plateId}": {
+      "schema": { "$ref": "#/entities/VehiclePlate" },
+      "description": "Registered vehicle license plates for automatic AI gate entry."
+    },
+    "/users/{userId}/gate_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/GateRequest" },
+      "description": "Real-time visitor/courier approval requests sent from the Gate Monitor to residents."
+    },
+    "/users/{userId}/guest_passes/{passId}": {
+      "schema": { "$ref": "#/entities/GuestPass" },
+      "description": "Temporary 6-digit PIN and QR passes created by residents."
+    },
+    "/users/{userId}/entry_logs/{logId}": {
+      "schema": { "$ref": "#/entities/EntryLog" },
+      "description": "Immutable gate access and security alert audit logs."
+    }
+  }
+}

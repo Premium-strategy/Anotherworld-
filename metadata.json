@@ -1,0 +1,6 @@
+{
+  "name": "Akıllı Spor TV",
+  "description": "Yapay zeka destekli site giriş monitörü, daire sakini erişim kontrolü ve aidat tasarruf simülatörü",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

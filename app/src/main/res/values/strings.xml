@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Akıllı Spor TV</string>
+    <string name="tagline">Yapay Zeka Site Giriş &amp; Erişim Konsolu</string>
+    <string name="nav_gate_monitor">Kapı Monitörü</string>
+    <string name="nav_resident">Daire Sakini</string>
+    <string name="nav_management">Yönetim</string>
+    <string name="nav_savings">Tasarruf</string>
+    <string name="sign_in_google">Google ile Giriş Yap</string>
+    <string name="sign_out">Çıkış Yap</string>
+    <string name="camera_permission_title">Kamera İzni Gerekli</string>
+    <string name="camera_permission_desc">Girişteki ziyaretçi, kargo ve araç plakalarını canlı analiz etmek için kamera izni verin veya galeriden kare seçin.</string>
+    <string name="grant_camera_permission">Kamerayı Aç</string>
+    <string name="pick_photo_scan">Fotoğraftan Tara</string>
+    <string name="capture_and_analyze">Kareyi AI ile Analiz Et</string>
+    <string name="barrier_open">BARİYER AÇIK</string>
+    <string name="barrier_closed">BARİYER KAPALI</string>
+    <string name="cd_app_logo">Akıllı Spor TV logosu</string>
+    <string name="cd_hero_banner">Akıllı site giriş kapısı görseli</string>
+    <string name="cd_camera_standby">Giriş kamerası bekleme görünümü</string>
+    <string name="cd_sign_out">Oturumu kapat</string>
+    <string name="cd_close">Kapat</string>
+    <string name="cd_delete">Sil</string>
+    <string name="cd_share">Paylaş</string>
+    <string name="cd_qr_code">Misafir giriş QR kodu</string>
+</resources>
